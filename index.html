@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>API de Tarefas - Frontend</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 20px;
+            padding: 30px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+        }
+
+        h1 {
+            color: #667eea;
+            margin-bottom: 10px;
+            font-size: 2.5em;
+        }
+
+        .status {
+            padding: 10px 20px;
+            border-radius: 10px;
+            margin: 20px 0;
+            font-weight: bold;
+        }
+
+        .status.conectado {
+            background: #d4edda;
+            color: #155724;
+            border: 2px solid #c3e6cb;
+        }
+
+        .status.erro {
+            background: #f8d7da;
+            color: #721c24;
+            border: 2px solid #f5c6cb;
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+            color: #333;
+        }
+
+        input, textarea {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #ddd;
+            border-radius: 8px;
+            font-size: 16px;
+            transition: border-color 0.3s;
+        }
+
+        input:focus, textarea:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        textarea {
+            resize: vertical;
+            min-height: 80px;
+        }
+
+        button {
+            background: #667eea;
+            color: white;
+            padding: 12px 30px;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: background 0.3s;
+        }
+
+        button:hover {
+            background: #5568d3;
+        }
+
+        .tarefas-lista {
+            margin-top: 30px;
+        }
+
+        .tarefa-item {
+            background: #f8f9fa;
+            padding: 20px;
+            border-radius: 10px;
+            margin-bottom: 15px;
+            border-left: 4px solid #667eea;
+            transition: transform 0.2s;
+        }
+
+        .tarefa-item:hover {
+            transform: translateX(5px);
+        }
+
+        .tarefa-item.concluida {
+            opacity: 0.6;
+            border-left-color: #28a745;
+        }
+
+        .tarefa-item h3 {
+            color: #333;
+            margin-bottom: 5px;
+        }
+
+        .tarefa-item p {
+            color: #666;
+            margin-bottom: 10px;
+        }
+
+        .tarefa-item small {
+            color: #999;
+            display: block;
+            margin-bottom: 10px;
+        }
+
+        .tarefa-acoes {
+            display: flex;
+            gap: 10px;
+        }
+
+        .btn-concluir {
+            background: #28a745;
+            padding: 8px 15px;
+            font-size: 14px;
+        }
+
+        .btn-concluir:hover {
+            background: #218838;
+        }
+
+        .btn-deletar {
+            background: #dc3545;
+            padding: 8px 15px;
+            font-size: 14px;
+        }
+
+        .btn-deletar:hover {
+            background: #c82333;
+        }
+
+        .nenhuma-tarefa {
+            text-align: center;
+            padding: 40px;
+            color: #999;
+            font-size: 18px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>📝 Sistema de Tarefas</h1>
+        <p style="color: #666; margin-bottom: 20px;">Backend conectado com banco de dados</p>
+        
+        <div id="status" class="status">Verificando conexão...</div>
+
+        <div class="form-group">
+            <label for="titulo">Título da Tarefa</label>
+            <input type="text" id="titulo" placeholder="Ex: Estudar para prova">
+        </div>
+
+        <div class="form-group">
+            <label for="descricao">Descrição</label>
+            <textarea id="descricao" placeholder="Detalhes da tarefa..."></textarea>
+        </div>
+
+        <button onclick="criarTarefa()">➕ Adicionar Tarefa</button>
+
+        <div class="tarefas-lista">
+            <h2 style="margin-bottom: 20px;">Minhas Tarefas</h2>
+            <div id="listaTarefas"></div>
+        </div>
+    </div>
+
+    <script>
+        const API_URL = 'http://localhost:3000/api/tarefas';
+
+        // Verificar conexão com API
+        async function verificarConexao() {
+            try {
+                const response = await fetch('http://localhost:3000/');
+                if (response.ok) {
+                    document.getElementById('status').className = 'status conectado';
+                    document.getElementById('status').textContent = '✅ Conectado ao Backend';
+                    carregarTarefas();
+                }
+            } catch (error) {
+                document.getElementById('status').className = 'status erro';
+                document.getElementById('status').textContent = '❌ Erro: Backend não está rodando';
+            }
+        }
+
+        // Criar nova tarefa
+        async function criarTarefa() {
+            const titulo = document.getElementById('titulo').value;
+            const descricao = document.getElementById('descricao').value;
+
+            if (!titulo) {
+                alert('Por favor, adicione um título!');
+                return;
+            }
+
+            try {
+                const response = await fetch(API_URL, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ titulo, descricao })
+                });
+
+                if (response.ok) {
+                    document.getElementById('titulo').value = '';
+                    document.getElementById('descricao').value = '';
+                    carregarTarefas();
+                }
+            } catch (error) {
+                alert('Erro ao criar tarefa: ' + error.message);
+            }
+        }
+
+        // Carregar todas as tarefas
+        async function carregarTarefas() {
+            try {
+                const response = await fetch(API_URL);
+                const data = await response.json();
+                
+                const lista = document.getElementById('listaTarefas');
+                
+                if (data.tarefas.length === 0) {
+                    lista.innerHTML = '<div class="nenhuma-tarefa">Nenhuma tarefa cadastrada</div>';
+                    return;
+                }
+
+                lista.innerHTML = data.tarefas.map(tarefa => `
+                    <div class="tarefa-item ${tarefa.concluida ? 'concluida' : ''}">
+                        <h3>${tarefa.concluida ? '✅' : '⏳'} ${tarefa.titulo}</h3>
+                        <p>${tarefa.descricao || 'Sem descrição'}</p>
+                        <small>ID: ${tarefa.id} | Criado em: ${new Date(tarefa.criado_em).toLocaleString('pt-BR')}</small>
+                        <div class="tarefa-acoes">
+                            ${!tarefa.concluida ? 
+                                `<button class="btn-concluir" onclick="concluirTarefa(${tarefa.id})">✓ Concluir</button>` : 
+                                '<span style="color: #28a745; font-weight: bold;">Concluída</span>'
+                            }
+                            <button class="btn-deletar" onclick="deletarTarefa(${tarefa.id})">🗑️ Deletar</button>
+                        </div>
+                    </div>
+                `).join('');
+            } catch (error) {
+                console.error('Erro ao carregar tarefas:', error);
+            }
+        }
+
+        // Concluir tarefa
+        async function concluirTarefa(id) {
+            try {
+                const response = await fetch(`${API_URL}/${id}`);
+                const data = await response.json();
+                const tarefa = data.tarefa;
+
+                await fetch(`${API_URL}/${id}`, {
+                    method: 'PUT',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        titulo: tarefa.titulo,
+                        descricao: tarefa.descricao,
+                        concluida: true
+                    })
+                });
+
+                carregarTarefas();
+            } catch (error) {
+                alert('Erro ao concluir tarefa: ' + error.message);
+            }
+        }
+
+        // Deletar tarefa
+        async function deletarTarefa(id) {
+            if (!confirm('Deseja realmente deletar esta tarefa?')) return;
+
+            try {
+                await fetch(`${API_URL}/${id}`, {
+                    method: 'DELETE'
+                });
+                carregarTarefas();
+            } catch (error) {
+                alert('Erro ao deletar tarefa: ' + error.message);
+            }
+        }
+
+        // Inicializar
+        verificarConexao();
+    </script>
+</body>
+</html>
